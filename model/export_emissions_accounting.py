@@ -119,6 +119,34 @@ UPPER = "Central: crude sector price"
 LOWER = "Real oil price +1.2%/yr, 1990-2023 trend (lower bound)"
 
 
+def export_emissions_table(results):
+    """Table "export_emissions" of the main text (Section 4.5): cumulative emissions 2021-2060 in GtCO2,
+    territorial (model output) and combustion of exported crude (range: lower to upper estimate)."""
+    c = compute(results)
+    scale = 1e9 if c["territorial"]["Baseline"][0] > 1e6 else 1e3
+    gross = {sc: c["territorial"][sc][0] / scale for sc in SCENARIOS}
+    net = {sc: c["territorial"][sc][1] / scale for sc in SCENARIOS}
+    lower = {sc: c["variants"][sc][LOWER].sum() for sc in SCENARIOS}
+    upper = {sc: c["variants"][sc][UPPER].sum() for sc in SCENARIOS}
+    base = "Baseline"
+
+    def avoided(x, sc):
+        return "—" if sc == base else f"{x[base] - x[sc]:.1f}"
+
+    rows = {
+        "Territorial cumulative emissions, gross": [f"{gross[sc]:.1f}" for sc in SCENARIOS],
+        "Territorial cumulative emissions, net": [f"{net[sc]:.1f}" for sc in SCENARIOS],
+        "Combustion of exported crude, cumulative": [f"{lower[sc]:.1f}–{upper[sc]:.1f}" for sc in SCENARIOS],
+        "Avoided vs. baseline, territorial gross": [avoided(gross, sc) for sc in SCENARIOS],
+        "Avoided vs. baseline, territorial net": [avoided(net, sc) for sc in SCENARIOS],
+        "Avoided vs. baseline, exported crude": [
+            "—" if sc == base else f"{avoided(lower, sc)}–{avoided(upper, sc)}" for sc in SCENARIOS],
+    }
+    table = pd.DataFrame.from_dict(rows, orient="index", columns=SCENARIOS)
+    table.index.name = "Cumulative 2021–2060, GtCO2"
+    return table
+
+
 def plot_export_emissions(results, save_path=None):
     """Figure: annual territorial emissions (solid lines) and emissions from the combustion of exported
     crude by scenario: upper estimate (dashed, deflation with the crude sector's model price) and lower
